@@ -407,7 +407,7 @@ async fn apply_version(
         .await
         .map_err(|_| StoreError::StorageUnavailable)?;
     for statement in statements {
-        sqlx::query(statement)
+        sqlx::query(sqlx::AssertSqlSafe(*statement))
             .execute(&mut *transaction)
             .await
             .map_err(|_| StoreError::TransactionFailed)?;

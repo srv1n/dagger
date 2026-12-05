@@ -27,7 +27,7 @@ regex-lite = "0.1.9"
 sha2 = "0.10"
 thiserror = "1.0"
 tokio = { version = "1.36", features = ["macros", "rt", "sync", "time"] }
-sqlx = { version = "0.8.6", default-features = false, features = ["sqlite", "runtime-tokio"], optional = true }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio"], optional = true }
 
 [dev-dependencies]
 tempfile = "3.0"
