@@ -315,7 +315,7 @@ async fn apply_action_cache_migration(pool: &SqlitePool) -> Result<(), StoreErro
             .map_err(|_| StoreError::TransactionFailed)?;
     }
     for statement in MIGRATION_4 {
-        sqlx::query(statement)
+        sqlx::query(sqlx::AssertSqlSafe(*statement))
             .execute(&mut *transaction)
             .await
             .map_err(|_| StoreError::TransactionFailed)?;
@@ -471,7 +471,7 @@ async fn apply_version(
         .await
         .map_err(|_| StoreError::StorageUnavailable)?;
     for statement in statements {
-        sqlx::query(statement)
+        sqlx::query(sqlx::AssertSqlSafe(*statement))
             .execute(&mut *transaction)
             .await
             .map_err(|_| StoreError::TransactionFailed)?;

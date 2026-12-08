@@ -1018,10 +1018,13 @@ where
             .execute(&mut **connection)
             .await
             .map_err(|_| StoreError::StorageUnavailable)?;
-        sqlx::query(format!("PRAGMA busy_timeout = {}", SQLITE_BUSY_TIMEOUT.as_millis()).as_str())
-            .execute(&mut **connection)
-            .await
-            .map_err(|_| StoreError::StorageUnavailable)?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "PRAGMA busy_timeout = {}",
+            SQLITE_BUSY_TIMEOUT.as_millis()
+        )))
+        .execute(&mut **connection)
+        .await
+        .map_err(|_| StoreError::StorageUnavailable)?;
         Ok(())
     }
 
@@ -1057,11 +1060,14 @@ where
         connection: PoolConnection<Sqlite>,
         statement: &'static str,
     ) -> tokio::task::JoinHandle<Result<Transaction<'static, Sqlite>, sqlx::Error>> {
-        // SQLx 0.8.6 custom BEGIN awaits lock_handle after acknowledging BEGIN,
+        // SQLx custom BEGIN awaits lock_handle after acknowledging BEGIN,
         // before constructing Transaction's rollback guard. Caller cancellation
         // there can poison a pooled connection. An owned task finishes installing
         // that guard; if its caller disappears, the unclaimed result rolls back.
-        tokio::spawn(Transaction::begin(connection, Some(statement.into())))
+        tokio::spawn(Transaction::begin(
+            connection,
+            Some(sqlx::SqlStr::from_static(statement)),
+        ))
     }
 
     async fn begin_immediate(&self) -> Result<Transaction<'static, Sqlite>, StoreError> {
@@ -1124,7 +1130,7 @@ where
                     "SELECT entity_id, sub_id, row_data, version FROM {table}
                      WHERE tenant_id = ? AND namespace = ? AND entity_id = ?"
                 );
-                return sqlx::query_as(&statement)
+                return sqlx::query_as(sqlx::AssertSqlSafe(statement.as_str()))
                     .bind(scope.tenant_id.as_str())
                     .bind(scope.namespace.as_str())
                     .bind(run_id.as_str())
@@ -1137,7 +1143,7 @@ where
             "SELECT entity_id, sub_id, row_data, version FROM {table}
              WHERE tenant_id = ? AND namespace = ?"
         );
-        sqlx::query_as(&statement)
+        sqlx::query_as(sqlx::AssertSqlSafe(statement.as_str()))
             .bind(scope.tenant_id.as_str())
             .bind(scope.namespace.as_str())
             .fetch_all(&mut **connection)
@@ -1327,9 +1333,11 @@ where
                  WHERE tenant_id = ? AND namespace = ? AND sub_id = '' AND entity_id IN ({})",
                 vec!["?"; digests.len()].join(", "),
             );
-            let mut query = sqlx::query_as::<_, (String, String, String, i64)>(&statement)
-                .bind(scope.tenant_id.as_str())
-                .bind(scope.namespace.as_str());
+            let mut query = sqlx::query_as::<_, (String, String, String, i64)>(
+                sqlx::AssertSqlSafe(statement.as_str()),
+            )
+            .bind(scope.tenant_id.as_str())
+            .bind(scope.namespace.as_str());
             for digest in digests {
                 query = query.bind(digest.as_str());
             }
@@ -1447,7 +1455,7 @@ where
             "SELECT row_data, version FROM {table}
              WHERE tenant_id = ? AND namespace = ? AND entity_id = ? AND sub_id = ?"
         );
-        let row: Option<(String, i64)> = sqlx::query_as(&statement)
+        let row: Option<(String, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(statement.as_str()))
             .bind(scope.tenant_id.as_str())
             .bind(scope.namespace.as_str())
             .bind(entity_id)
@@ -1517,7 +1525,7 @@ where
                          VALUES (?, ?, ?, ?, ?, 1)",
                         key.table
                     );
-                    sqlx::query(&statement)
+                    sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                         .bind(scope.tenant_id.as_str())
                         .bind(scope.namespace.as_str())
                         .bind(&key.entity_id)
@@ -1534,7 +1542,7 @@ where
                            AND version = ? AND version < 9223372036854775807",
                         key.table
                     );
-                    let changed = sqlx::query(&statement)
+                    let changed = sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                         .bind(data.as_ref())
                         .bind(scope.tenant_id.as_str())
                         .bind(scope.namespace.as_str())
@@ -1554,7 +1562,7 @@ where
                          AND entity_id = ? AND sub_id = ? AND version = ?",
                         key.table
                     );
-                    let changed = sqlx::query(&statement)
+                    let changed = sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                         .bind(scope.tenant_id.as_str())
                         .bind(scope.namespace.as_str())
                         .bind(&key.entity_id)
@@ -1632,7 +1640,7 @@ where
                             "DELETE FROM {table} WHERE tenant_id = ? AND namespace = ?
                              AND definition_id = ? AND revision_hash = ?"
                         );
-                        sqlx::query(&statement)
+                        sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                             .bind(scope.tenant_id.as_str())
                             .bind(scope.namespace.as_str())
                             .bind(&key.entity_id)
@@ -1680,7 +1688,7 @@ where
                      AND {entity_column} = ?"
                 )
             };
-            let mut query = sqlx::query(&statement)
+            let mut query = sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                 .bind(scope.tenant_id.as_str())
                 .bind(scope.namespace.as_str())
                 .bind(match key.table {

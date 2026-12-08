@@ -370,14 +370,16 @@ async fn point_reads_search_all_four_primary_key_columns() {
     .await
     .unwrap();
     for statement in [NODE_POINT_SQL, ATTEMPT_POINT_SQL] {
-        let rows = sqlx::query(&format!("EXPLAIN QUERY PLAN {statement}"))
-            .bind("tenant")
-            .bind("workflow")
-            .bind("run")
-            .bind("item")
-            .fetch_all(store.pool())
-            .await
-            .unwrap();
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {statement}"
+        )))
+        .bind("tenant")
+        .bind("workflow")
+        .bind("run")
+        .bind("item")
+        .fetch_all(store.pool())
+        .await
+        .unwrap();
         let details: Vec<String> = rows.into_iter().map(|row| row.get("detail")).collect();
         assert!(
             details.iter().all(|detail| !detail.contains("SCAN ")),
@@ -741,7 +743,7 @@ async fn raw_scope_snapshot(
     .unwrap();
     let mut snapshot = BTreeMap::new();
     for table in tables {
-        let columns = sqlx::query(&format!("PRAGMA table_info({table})"))
+        let columns = sqlx::query(sqlx::AssertSqlSafe(format!("PRAGMA table_info({table})")))
             .fetch_all(pool)
             .await
             .unwrap()
@@ -767,7 +769,7 @@ async fn raw_scope_snapshot(
             "SELECT json_array({json_columns}) FROM \"{table}\"
              WHERE tenant_id = ? AND namespace = ? ORDER BY {order}"
         );
-        let rows = sqlx::query_scalar(&statement)
+        let rows = sqlx::query_scalar(sqlx::AssertSqlSafe(statement.as_str()))
             .bind(workflow_scope.tenant_id.as_str())
             .bind(workflow_scope.namespace.as_str())
             .fetch_all(pool)
@@ -792,7 +794,7 @@ async fn raw_physical_scope_snapshot(
     .unwrap();
     let mut snapshot = BTreeMap::new();
     for table in tables {
-        let columns = sqlx::query(&format!("PRAGMA table_info({table})"))
+        let columns = sqlx::query(sqlx::AssertSqlSafe(format!("PRAGMA table_info({table})")))
             .fetch_all(pool)
             .await
             .unwrap()
@@ -817,7 +819,7 @@ async fn raw_physical_scope_snapshot(
             "SELECT json_array({json_columns}) FROM \"{table}\"
              WHERE tenant_id = ? AND namespace = ? ORDER BY {order}"
         );
-        let rows = sqlx::query_scalar(&statement)
+        let rows = sqlx::query_scalar(sqlx::AssertSqlSafe(statement.as_str()))
             .bind(workflow_scope.tenant_id.as_str())
             .bind(workflow_scope.namespace.as_str())
             .fetch_all(pool)
@@ -2060,31 +2062,33 @@ async fn scheduler_multi_status_scans_are_index_ordered_without_temp_sorts() {
     ] {
         let explain = format!("EXPLAIN QUERY PLAN {statement}");
         let rows = match name {
-            "ready nodes" | "budget waiters" | "retries" => sqlx::query(&explain)
-                .bind("tenant")
-                .bind("workflow")
-                .bind("tenant")
-                .bind("workflow")
-                .bind("tenant")
-                .bind("workflow")
-                .bind(if name == "ready nodes" {
-                    "Ready"
-                } else if name == "budget waiters" {
-                    "BudgetWaiting"
-                } else {
-                    "RetryWaiting"
-                })
-                .bind(100_i64)
-                .bind(i64::from(name == "retries"))
-                .bind(100_i64)
-                .bind("")
-                .bind("")
-                .bind("")
-                .bind(11_i64)
-                .fetch_all(store.pool())
-                .await
-                .unwrap(),
-            "deadlines" => sqlx::query(&explain)
+            "ready nodes" | "budget waiters" | "retries" => {
+                sqlx::query(sqlx::AssertSqlSafe(explain.as_str()))
+                    .bind("tenant")
+                    .bind("workflow")
+                    .bind("tenant")
+                    .bind("workflow")
+                    .bind("tenant")
+                    .bind("workflow")
+                    .bind(if name == "ready nodes" {
+                        "Ready"
+                    } else if name == "budget waiters" {
+                        "BudgetWaiting"
+                    } else {
+                        "RetryWaiting"
+                    })
+                    .bind(100_i64)
+                    .bind(i64::from(name == "retries"))
+                    .bind(100_i64)
+                    .bind("")
+                    .bind("")
+                    .bind("")
+                    .bind(11_i64)
+                    .fetch_all(store.pool())
+                    .await
+                    .unwrap()
+            }
+            "deadlines" => sqlx::query(sqlx::AssertSqlSafe(explain.as_str()))
                 .bind("tenant")
                 .bind("workflow")
                 .bind("tenant")
@@ -2105,7 +2109,7 @@ async fn scheduler_multi_status_scans_are_index_ordered_without_temp_sorts() {
                 .fetch_all(store.pool())
                 .await
                 .unwrap(),
-            "recovery" => sqlx::query(&explain)
+            "recovery" => sqlx::query(sqlx::AssertSqlSafe(explain.as_str()))
                 .bind("tenant")
                 .bind("workflow")
                 .bind("tenant")
@@ -2117,7 +2121,7 @@ async fn scheduler_multi_status_scans_are_index_ordered_without_temp_sorts() {
                 .fetch_all(store.pool())
                 .await
                 .unwrap(),
-            "gate expiry" => sqlx::query(&explain)
+            "gate expiry" => sqlx::query(sqlx::AssertSqlSafe(explain.as_str()))
                 .bind("tenant")
                 .bind("workflow")
                 .bind("tenant")
@@ -2133,7 +2137,7 @@ async fn scheduler_multi_status_scans_are_index_ordered_without_temp_sorts() {
                 .fetch_all(store.pool())
                 .await
                 .unwrap(),
-            "lifetime" | "compatibility" => sqlx::query(&explain)
+            "lifetime" | "compatibility" => sqlx::query(sqlx::AssertSqlSafe(explain.as_str()))
                 .bind("tenant")
                 .bind("workflow")
                 .bind("tenant")

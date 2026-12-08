@@ -1298,9 +1298,9 @@ async fn sqlite_restart_cache_and_indexed_lookup_are_durable() {
         "dagger_workflow_attempt_rows",
         "dagger_workflow_invocation_rows",
     ] {
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "DELETE FROM {table} WHERE tenant_id=? AND namespace=? AND entity_id=?"
-        ))
+        )))
         .bind(execution_scope.tenant_id.as_str())
         .bind(execution_scope.namespace.as_str())
         .bind("first")
@@ -1314,9 +1314,9 @@ async fn sqlite_restart_cache_and_indexed_lookup_are_durable() {
         "dagger_workflow_attempts",
         "dagger_workflow_action_invocations",
     ] {
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "DELETE FROM {table} WHERE tenant_id=? AND namespace=? AND run_id=?"
-        ))
+        )))
         .bind(execution_scope.tenant_id.as_str())
         .bind(execution_scope.namespace.as_str())
         .bind("first")
